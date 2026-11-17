@@ -3,10 +3,13 @@
 
 //! Identity verification (احراز هویت): people and companies.
 
+#[cfg(feature = "client")]
 use reqwest::multipart::Form;
 use serde::{Deserialize, Serialize};
 
-use crate::client::Shape;
+#[cfg(feature = "client")]
+use crate::wire;
+#[cfg(feature = "client")]
 use crate::{Client, Error, Matched, Upload};
 
 /// Request for [`Client::shahkar`].
@@ -19,6 +22,7 @@ pub struct ShahkarRequest {
 }
 
 /// One side of a national card for [`Client::national_card_ocr`].
+#[cfg(feature = "client")]
 #[derive(Debug)]
 pub enum CardImage {
     /// An image uploaded with the request.
@@ -27,6 +31,7 @@ pub enum CardImage {
     Url(String),
 }
 
+#[cfg(feature = "client")]
 /// Request for [`Client::national_card_ocr`].
 #[derive(Debug, Default)]
 pub struct NationalCardOcrRequest {
@@ -227,6 +232,7 @@ pub struct NationalIdentity {
     pub is_dead: Option<bool>,
 }
 
+#[cfg(feature = "client")]
 impl Client {
     /// Checks that a mobile number is registered to a national code
     /// (Shahkar).
@@ -236,8 +242,7 @@ impl Client {
         &self,
         req: &ShahkarRequest,
     ) -> Result<Matched, Error> {
-        self.post_json("/api/v0/services/inquiry/shahkar", req, Shape::Data)
-            .await
+        self.call(&wire::SHAHKAR, req).await
     }
 
     /// Reads a national card from images of either or both sides.
@@ -247,23 +252,39 @@ impl Client {
         &self,
         req: NationalCardOcrRequest,
     ) -> Result<NationalCardOcr, Error> {
+        // The fields come from the wire layer; only the uploads are ours.
+        let (mut front, mut back) = (None, None);
+        let side = |img: Option<CardImage>, slot: &mut Option<Upload>| {
+            img.map(|i| match i {
+                CardImage::File(u) => {
+                    *slot = Some(u);
+                    wire::CardSide::File
+                }
+                CardImage::Url(url) => wire::CardSide::Url(url),
+            })
+        };
+        let fields = wire::national_card_ocr(
+            side(req.front, &mut front),
+            side(req.back, &mut back),
+        );
         let mut form = Form::new();
-        for (name, side) in [
-            ("national_card_front", req.front),
-            ("national_card_back", req.back),
-        ] {
-            form = match side {
-                Some(CardImage::File(u)) => form.part(name, u.into_part()),
-                Some(CardImage::Url(url)) => form.text(name, url),
-                None => form,
+        for f in fields {
+            form = match f {
+                wire::Field::Text { name, value } => form.text(name, value),
+                wire::Field::File { name } => {
+                    let upload = if name == "national_card_front" {
+                        front.take()
+                    } else {
+                        back.take()
+                    };
+                    match upload {
+                        Some(u) => form.part(name, u.into_part()),
+                        None => form,
+                    }
+                }
             };
         }
-        self.post_multipart(
-            "/api/v0/services/inquiry/national_card_ocr",
-            form,
-            Shape::Data,
-        )
-        .await
+        self.call_multipart(&wire::NATIONAL_CARD_OCR, form).await
     }
 
     /// Looks up a company's registration record.
@@ -273,12 +294,7 @@ impl Client {
         &self,
         req: &CompanyRequest,
     ) -> Result<Company, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/company_inquiry",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::COMPANY, req).await
     }
 
     /// Lists a company's current board.
@@ -289,12 +305,7 @@ impl Client {
         &self,
         req: &CompanyRequest,
     ) -> Result<BoardMembers, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/company_inquiry/board_members",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::COMPANY_BOARD_MEMBERS, req).await
     }
 
     /// Lists a company's board over time.
@@ -305,12 +316,7 @@ impl Client {
         &self,
         req: &CompanyRequest,
     ) -> Result<BoardMembersHistory, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/company_inquiry/board_members/history",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::COMPANY_BOARD_MEMBERS_HISTORY, req).await
     }
 
     /// Checks that a payment card belongs to a national code.
@@ -321,12 +327,7 @@ impl Client {
         &self,
         req: &CardNationalCodeRequest,
     ) -> Result<Matched, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/check_card_with_national_code",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::MATCH_CARD_AND_NATIONAL_CODE, req).await
     }
 
     /// Checks that an IBAN belongs to a national code.
@@ -337,12 +338,7 @@ impl Client {
         &self,
         req: &IbanNationalCodeRequest,
     ) -> Result<Matched, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/check_iban_with_national_code",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::MATCH_IBAN_AND_NATIONAL_CODE, req).await
     }
 
     /// Checks a national code against a date of birth and returns the
@@ -354,11 +350,6 @@ impl Client {
         &self,
         req: &NationalIdentityRequest,
     ) -> Result<NationalIdentity, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/national_identity_inquiry",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::NATIONAL_IDENTITY, req).await
     }
 }

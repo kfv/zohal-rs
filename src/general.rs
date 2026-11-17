@@ -7,7 +7,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::client::Shape;
+#[cfg(feature = "client")]
+use crate::wire;
+#[cfg(feature = "client")]
 use crate::{Client, Error};
 
 /// Request for [`Client::postal_code`].
@@ -330,6 +332,7 @@ pub struct VoiceOtp {
     pub message: String,
 }
 
+#[cfg(feature = "client")]
 impl Client {
     /// Looks up the address for a postal code.
     ///
@@ -339,12 +342,7 @@ impl Client {
         &self,
         req: &PostalCodeRequest,
     ) -> Result<PostalCode, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/postal_code_inquiry",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::POSTAL_CODE, req).await
     }
 
     /// Totals a vehicle's traffic fines.
@@ -355,12 +353,7 @@ impl Client {
         &self,
         req: &VehicleRequest,
     ) -> Result<VehicleViolationsTotal, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/vehicle_inquiry/total_violations",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::VEHICLE_VIOLATIONS_TOTAL, req).await
     }
 
     /// Lists a vehicle's traffic violations.
@@ -371,24 +364,14 @@ impl Client {
         &self,
         req: &VehicleRequest,
     ) -> Result<VehicleViolationsDetails, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/vehicle_inquiry/violations_details",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::VEHICLE_VIOLATIONS_DETAILS, req).await
     }
 
     /// Looks up a website's Enamad trust seal.
     ///
     /// `POST /api/v0/services/inquiry/enamad_inquiry` (`enamad-inquiry`).
     pub async fn enamad(&self, req: &EnamadRequest) -> Result<Enamad, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/enamad_inquiry",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::ENAMAD, req).await
     }
 
     /// Transliterates a Persian name into Latin script.
@@ -399,12 +382,7 @@ impl Client {
         &self,
         req: &PersianToEnglishRequest,
     ) -> Result<Finglish, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/persian_to_finglish",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::PERSIAN_TO_ENGLISH, req).await
     }
 
     /// Fetches an electricity bill.
@@ -415,12 +393,7 @@ impl Client {
         &self,
         req: &BillRequest,
     ) -> Result<ElectricityBill, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/bill/electricity",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::ELECTRICITY_BILL, req).await
     }
 
     /// Fetches a landline bill.
@@ -431,20 +404,14 @@ impl Client {
         &self,
         req: &FixedLineRequest,
     ) -> Result<PhoneBill, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/bill/fixed_line",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::FIXED_LINE_BILL, req).await
     }
 
     /// Fetches a gas bill.
     ///
     /// `POST /api/v0/services/inquiry/bill/gas` (`gas-bill-inquiry`).
     pub async fn gas_bill(&self, req: &BillRequest) -> Result<GasBill, Error> {
-        self.post_json("/api/v0/services/inquiry/bill/gas", req, Shape::Data)
-            .await
+        self.call(&wire::GAS_BILL, req).await
     }
 
     /// Fetches an Irancell bill.
@@ -455,12 +422,7 @@ impl Client {
         &self,
         req: &MobileRequest,
     ) -> Result<PhoneBill, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/bill/irancell",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::IRANCELL_BILL, req).await
     }
 
     /// Fetches a Hamrah-e Aval (MCI) bill.
@@ -470,8 +432,7 @@ impl Client {
         &self,
         req: &MobileRequest,
     ) -> Result<PhoneBill, Error> {
-        self.post_json("/api/v0/services/inquiry/bill/mci", req, Shape::Data)
-            .await
+        self.call(&wire::MCI_BILL, req).await
     }
 
     /// Fetches a Rightel bill.
@@ -481,12 +442,7 @@ impl Client {
         &self,
         req: &MobileRequest,
     ) -> Result<PhoneBill, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/bill/rightel",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::RIGHTEL_BILL, req).await
     }
 
     /// Fetches a water bill.
@@ -496,8 +452,7 @@ impl Client {
         &self,
         req: &BillRequest,
     ) -> Result<WaterBill, Error> {
-        self.post_json("/api/v0/services/inquiry/bill/water", req, Shape::Data)
-            .await
+        self.call(&wire::WATER_BILL, req).await
     }
 
     /// Places a call that reads a one-time code to a mobile number.  Each
@@ -508,7 +463,6 @@ impl Client {
         &self,
         req: &VoiceOtpRequest,
     ) -> Result<VoiceOtp, Error> {
-        self.post_json("/api/v0/services/inquiry/voice_otp", req, Shape::Data)
-            .await
+        self.call(&wire::VOICE_OTP, req).await
     }
 }

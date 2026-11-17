@@ -11,7 +11,7 @@ Not affiliated with or endorsed by Zohal.
 
 ```toml
 [dependencies]
-zohal = "0.1"
+zohal = "0.2"
 ```
 
 ```rust
@@ -42,15 +42,49 @@ async fn owns_number(token: String) -> Result<bool, zohal::Error> {
 - Requests time out after 30 seconds by default; responses are capped at
   8 MiB.
 
-## TLS
+## Features and TLS
 
-One TLS backend is required; a build without either fails to compile.  The
-default `rustls` feature uses reqwest's rustls stack.  For the platform
-library instead (OpenSSL on FreeBSD):
+The client is the `client` feature, on by default through `rustls`, which
+uses reqwest's rustls stack.  For the platform library instead (OpenSSL on
+FreeBSD):
 
 ```toml
-zohal = { version = "0.1", default-features = false, features = ["native-tls"] }
+zohal = { version = "0.2", default-features = false, features = ["native-tls"] }
 ```
+
+The client needs a TLS backend; a build with `client` and neither fails to
+compile.
+
+## Your own HTTP client
+
+With no features at all the crate is the request and response types plus
+`zohal::wire`: every operation's path, request and response decoding,
+under the same success rule.  Nothing then depends on reqwest or tokio,
+and requests go through whatever HTTP client you already have.
+
+```toml
+zohal = { version = "0.2", default-features = false }
+```
+
+```rust
+use zohal::{wire, identity::ShahkarRequest};
+
+let req = ShahkarRequest {
+    mobile: "09120000000".into(),
+    national_code: "0012345678".into(),
+};
+let path = wire::SHAHKAR.path(); // POST base URL + path
+let body = wire::SHAHKAR.body(&req)?; // application/json
+let auth = wire::authorization(&token)?; // Authorization header
+// ... send it, read at most wire::MAX_RESPONSE_BYTES, then:
+let matched = wire::SHAHKAR.decode(status, &response_body)?.matched;
+```
+
+The two uploads describe their forms as fields for your own multipart
+encoder, so large files (a selfie video) can be streamed; `encode_form`
+builds the body in memory when the files are small.  The one `GET`,
+`wire::liveness_result`, builds its percent-encoded path from the session
+ID.  The client sends through the same code, so the two can't drift.
 
 ## Supported Rust versions
 

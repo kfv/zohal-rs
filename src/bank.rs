@@ -5,7 +5,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::client::Shape;
+#[cfg(feature = "client")]
+use crate::wire;
+#[cfg(feature = "client")]
 use crate::{Client, Error, Matched};
 
 /// Request for the card enquiries.
@@ -261,6 +263,7 @@ pub struct ChequeSubmitted {
     pub status: bool,
 }
 
+#[cfg(feature = "client")]
 impl Client {
     /// Converts a card number to its account's IBAN.
     ///
@@ -269,20 +272,14 @@ impl Client {
         &self,
         req: &CardRequest,
     ) -> Result<CardIban, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/card_to_iban",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::CARD_TO_IBAN, req).await
     }
 
     /// Looks up an IBAN's holder and bank.
     ///
     /// `POST /api/v0/services/inquiry/iban` (`iban-inquiry`).
     pub async fn iban(&self, req: &IbanRequest) -> Result<IbanInfo, Error> {
-        self.post_json("/api/v0/services/inquiry/iban", req, Shape::Data)
-            .await
+        self.call(&wire::IBAN, req).await
     }
 
     /// Looks up a card holder's name.
@@ -292,12 +289,7 @@ impl Client {
         &self,
         req: &CardRequest,
     ) -> Result<CardHolder, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/card_inquiry",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::CARD_HOLDER, req).await
     }
 
     /// Converts an account number to an IBAN.
@@ -308,12 +300,7 @@ impl Client {
         &self,
         req: &AccountRequest,
     ) -> Result<AccountIban, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/account_to_iban",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::ACCOUNT_TO_IBAN, req).await
     }
 
     /// Checks that a card belongs to a name.
@@ -324,12 +311,7 @@ impl Client {
         &self,
         req: &CardNameRequest,
     ) -> Result<Matched, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/check_card_with_name",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::MATCH_CARD_AND_NAME, req).await
     }
 
     /// Checks that an IBAN belongs to a name.
@@ -340,12 +322,7 @@ impl Client {
         &self,
         req: &IbanNameRequest,
     ) -> Result<Matched, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/check_iban_with_name",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::MATCH_IBAN_AND_NAME, req).await
     }
 
     /// Converts a card number to its account number.
@@ -356,12 +333,7 @@ impl Client {
         &self,
         req: &CardRequest,
     ) -> Result<CardAccount, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/card_to_account",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::CARD_TO_ACCOUNT, req).await
     }
 
     /// Counts a person's or company's bounced cheques.
@@ -372,12 +344,7 @@ impl Client {
         &self,
         req: &BouncedChequesRequest,
     ) -> Result<BouncedCheques, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/bounced_cheque",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::BOUNCED_CHEQUES, req).await
     }
 
     /// Looks up a Sayad cheque.
@@ -388,12 +355,7 @@ impl Client {
         &self,
         req: &SayadRequest,
     ) -> Result<SayadCheque, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/check_sayad_inquiry",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::SAYAD_CHEQUE, req).await
     }
 
     /// Lists a Sayad cheque's transfer chain.
@@ -404,12 +366,7 @@ impl Client {
         &self,
         req: &SayadChainRequest,
     ) -> Result<SayadChain, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/check_sayad_inquiry/chain",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::SAYAD_TRANSFER_CHAIN, req).await
     }
 
     /// Checks whether a Sayad cheque has been registered.
@@ -420,11 +377,6 @@ impl Client {
         &self,
         req: &ChequeSubmittedRequest,
     ) -> Result<ChequeSubmitted, Error> {
-        self.post_json(
-            "/api/v0/services/inquiry/check_sayad_inquiry/submitted",
-            req,
-            Shape::Data,
-        )
-        .await
+        self.call(&wire::CHEQUE_SUBMITTED, req).await
     }
 }

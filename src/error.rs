@@ -12,6 +12,7 @@ pub enum Error {
     /// The request never got a complete HTTP response: connection, TLS,
     /// timeout, an [`Upload`](crate::Upload) that failed or did not match
     /// its declared length, or similar.
+    #[cfg(feature = "client")]
     Transport(reqwest::Error),
     /// Zohal reported success but the body did not match the documented
     /// shape.
@@ -27,6 +28,7 @@ pub enum Error {
     /// A client setting or argument was rejected before anything was sent.
     InvalidArgument(&'static str),
     /// A file for an [`Upload`](crate::Upload) could not be opened.
+    #[cfg(feature = "client")]
     Io(std::io::Error),
 }
 
@@ -36,6 +38,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Api(e) => e.fmt(f),
+            #[cfg(feature = "client")]
             Error::Transport(_) => f.write_str("zohal request failed"),
             Error::Decode { status, .. } => {
                 write!(f, "cannot decode zohal response (HTTP {status})")
@@ -48,6 +51,7 @@ impl fmt::Display for Error {
             Error::InvalidArgument(what) => {
                 write!(f, "invalid zohal client argument: {what}")
             }
+            #[cfg(feature = "client")]
             Error::Io(_) => f.write_str("cannot open upload"),
         }
     }
@@ -56,8 +60,10 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            #[cfg(feature = "client")]
             Error::Transport(e) => Some(e),
             Error::Decode { source, .. } => Some(source),
+            #[cfg(feature = "client")]
             Error::Io(e) => Some(e),
             Error::Api(_)
             | Error::ResponseTooLarge
@@ -184,9 +190,12 @@ mod tests {
             "zohal API error: HTTP 400, result 6, min_length: mobile: too short"
         );
 
-        let io = Error::Io(std::io::Error::other("disk on fire"));
-        assert!(io.source().is_some());
-        assert_no_repeats(&io);
+        #[cfg(feature = "client")]
+        {
+            let io = Error::Io(std::io::Error::other("disk on fire"));
+            assert!(io.source().is_some());
+            assert_no_repeats(&io);
+        }
     }
 
     #[test]

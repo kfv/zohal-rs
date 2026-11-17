@@ -6,6 +6,7 @@
 //! affiliated with or endorsed by Zohal.
 //!
 //! ```no_run
+//! # #[cfg(feature = "client")]
 //! # async fn f() -> Result<(), zohal::Error> {
 //! use zohal::{Client, identity::ShahkarRequest};
 //!
@@ -44,21 +45,30 @@
 //! - Dates are passed through as Zohal sends them, mostly Solar Hijri
 //!   (e.g. `1405/01/15`).
 //!
-//! # TLS
+//! # Features and TLS
 //!
-//! The default `rustls` feature uses reqwest's rustls stack.  Disable default
-//! features and enable `native-tls` to use the platform library instead
-//! (OpenSSL on FreeBSD).  One of the two is required; a build without
-//! either fails to compile.
+//! [`Client`] is the `client` feature, on by default through `rustls`,
+//! which uses reqwest's rustls stack.  Disable default features and enable
+//! `native-tls` to use the platform library instead (OpenSSL on FreeBSD).
+//! The client needs one of the two; a build with `client` and neither
+//! fails to compile.
+//!
+//! With no features at all the crate is the types and [`wire`]: request
+//! bodies, paths and response decoding, for a caller that sends requests
+//! through an HTTP client of its own.  Nothing then depends on reqwest or
+//! tokio.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
 // build() only accepts https outside loopback, so without TLS the client
 // could never reach Zohal.
-#[cfg(not(any(feature = "rustls", feature = "native-tls")))]
+#[cfg(all(
+    feature = "client",
+    not(any(feature = "rustls", feature = "native-tls"))
+))]
 compile_error!(
-    "zohal needs a TLS backend: enable the `rustls` (default) or \
+    "zohal's client needs a TLS backend: enable the `rustls` (default) or \
      `native-tls` feature"
 );
 
@@ -121,22 +131,28 @@ macro_rules! string_enum {
     };
 }
 
+#[cfg(feature = "client")]
 mod client;
 mod error;
+#[cfg(feature = "client")]
 mod upload;
 
 pub mod bank;
 pub mod biometric;
 pub mod general;
 pub mod identity;
+pub mod wire;
 
+#[cfg(feature = "client")]
 pub use client::{
-    Client, ClientBuilder, DEFAULT_BASE_URL, DEFAULT_CONNECT_TIMEOUT,
-    DEFAULT_TIMEOUT, MAX_RESPONSE_BYTES,
+    Client, ClientBuilder, DEFAULT_CONNECT_TIMEOUT, DEFAULT_TIMEOUT,
 };
 pub use error::{ApiError, Error, ResultCode};
+#[cfg(feature = "client")]
 pub use reqwest;
+#[cfg(feature = "client")]
 pub use upload::Upload;
+pub use wire::{DEFAULT_BASE_URL, MAX_RESPONSE_BYTES};
 
 use serde::{Deserialize, Serialize};
 

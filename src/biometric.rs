@@ -10,11 +10,15 @@
 //! These endpoints put the payload directly in `response_body` rather than
 //! under `response_body.data`.
 
+#[cfg(feature = "client")]
 use reqwest::multipart::Form;
 use serde::{Deserialize, Serialize};
 
-use crate::client::Shape;
-use crate::{Client, Error, Gender, Upload};
+use crate::Gender;
+#[cfg(feature = "client")]
+use crate::wire;
+#[cfg(feature = "client")]
+use crate::{Client, Error, Upload};
 
 /// Kind of media for [`Client::upload_media`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -165,6 +169,7 @@ string_enum! {
     }
 }
 
+#[cfg(feature = "client")]
 impl Client {
     /// Uploads media for a later liveness session.
     ///
@@ -174,15 +179,21 @@ impl Client {
         kind: MediaType,
         file: Upload,
     ) -> Result<Media, Error> {
-        let form = Form::new()
-            .text("type", kind.as_str())
-            .part("file", file.into_part());
-        self.post_multipart(
-            "/api/v0/services/biometric/media/",
-            form,
-            Shape::Bare,
-        )
-        .await
+        let mut form = Form::new();
+        let mut file = Some(file);
+        for f in wire::upload_media(kind) {
+            form = match (f, file.take()) {
+                (wire::Field::Text { name, value }, keep) => {
+                    file = keep;
+                    form.text(name, value)
+                }
+                (wire::Field::File { name }, Some(u)) => {
+                    form.part(name, u.into_part())
+                }
+                (wire::Field::File { .. }, None) => form,
+            };
+        }
+        self.call_multipart(&wire::UPLOAD_MEDIA, form).await
     }
 
     /// Starts a liveness session.
@@ -193,12 +204,7 @@ impl Client {
         &self,
         req: &LivenessRequest,
     ) -> Result<LivenessSession, Error> {
-        self.post_json(
-            "/api/v0/services/biometric/session/liveness/",
-            req,
-            Shape::Bare,
-        )
-        .await
+        self.call(&wire::START_LIVENESS, req).await
     }
 
     /// Fetches the state of a liveness session.
@@ -209,25 +215,6 @@ impl Client {
         &self,
         session_id: &str,
     ) -> Result<LivenessResult, Error> {
-        // Percent-encoding does not neutralise dot segments.
-        if matches!(session_id, "" | "." | "..") {
-            return Err(Error::InvalidArgument(
-                "session ID is not a path segment",
-            ));
-        }
-        self.get(
-            [
-                "api",
-                "v0",
-                "services",
-                "biometric",
-                "session",
-                session_id,
-                "result",
-                "",
-            ],
-            Shape::Bare,
-        )
-        .await
+        self.call_get(&wire::liveness_result(session_id)?).await
     }
 }
