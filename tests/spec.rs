@@ -1,5 +1,6 @@
-// SPDX-License-Identifier: BSD-2-Clause
 // Copyright (c) 2026 Faraz Vahedi <kfv@FreeBSD.org>
+//
+// SPDX-License-Identifier: BSD-2-Clause
 
 //! Checks the client against the vendored OpenAPI document: every operation
 //! is implemented, requests match the documented method, path and body, and

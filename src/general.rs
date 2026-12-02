@@ -1,5 +1,6 @@
-// SPDX-License-Identifier: BSD-2-Clause
 // Copyright (c) 2026 Faraz Vahedi <kfv@FreeBSD.org>
+//
+// SPDX-License-Identifier: BSD-2-Clause
 
 //! General enquiries (خدماتی): addresses, vehicles, Enamad, bills and
 //! voice OTP.  Amounts are passed through as Zohal returns them; it does
